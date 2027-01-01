@@ -18,6 +18,9 @@ jobs:
           Get-Volume | Where-Object DriveLetter | ForEach-Object { '{0}: {1:n0} GB free of {2:n0}' -f $_.DriveLetter, ($_.SizeRemaining/1GB), ($_.Size/1GB) }
           Get-CimInstance Win32_PageFileUsage | Format-Table Name, AllocatedBaseSize
           (Get-Command 7z, python, git).Source
+      - name: Add swap
+        shell: pwsh
+        run: ./scripts/add-swap.ps1
       - name: Windows SDK
         shell: pwsh
         run: ./scripts/install-sdk.ps1
@@ -26,14 +29,14 @@ jobs:
         env:
           ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
         run: |
-          New-Item -ItemType Directory C:/mb/src/out | Out-Null
-          Set-Content C:/mb/src/out/a.txt hello
-          $before = (Get-Item C:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks
+          New-Item -ItemType Directory D:/mb/src/out | Out-Null
+          Set-Content D:/mb/src/out/a.txt hello
+          $before = (Get-Item D:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks
           python scripts/build.py pack; if ($LASTEXITCODE) { exit 1 }
-          7z l -pwrong C:/mb-archive/work.7z.001 *> $null
+          7z l -pwrong D:/mb-archive/work.7z.001 *> $null
           if (-not $LASTEXITCODE) { throw 'archive opens with the wrong key' }
-          Remove-Item -Recurse C:/mb
+          Remove-Item -Recurse D:/mb
           python scripts/build.py unpack; if ($LASTEXITCODE) { exit 1 }
-          if ((Get-Item C:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks -ne $before) { throw 'timestamp changed: ninja would rebuild everything' }
+          if ((Get-Item D:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks -ne $before) { throw 'timestamp changed: ninja would rebuild everything' }
           'PASS: encrypted, restored, timestamps intact'
           exit 0

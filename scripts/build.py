@@ -16,11 +16,11 @@ import threading
 import time
 from pathlib import Path
 
-WORK = Path("C:/mb")
+WORK = Path("D:/mb")
 SRC = WORK / "src"
 DEPOT = WORK / "depot_tools"
 REPO = Path(__file__).resolve().parent.parent
-ARCHIVE = Path(os.environ.get("ARCHIVE_DIR", "C:/mb-archive"))
+ARCHIVE = Path(os.environ.get("ARCHIVE_DIR", "D:/mb-archive"))
 SEVENZIP = "7z"
 
 

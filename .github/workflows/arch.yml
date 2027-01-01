@@ -80,8 +80,32 @@ jobs:
     uses: ./.github/workflows/stage.yml
     with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 12}
     secrets: inherit
+  s13:
+    needs: s12
+    if: needs.s12.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 13}
+    secrets: inherit
+  s14:
+    needs: s13
+    if: needs.s13.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 14}
+    secrets: inherit
+  s15:
+    needs: s14
+    if: needs.s14.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 15}
+    secrets: inherit
+  s16:
+    needs: s15
+    if: needs.s15.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 16}
+    secrets: inherit
   smoke:
-    needs: [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12]
+    needs: [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16]
     if: ${{ !cancelled() && !failure() }}
     runs-on: ${{ inputs.cpu == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
     timeout-minutes: 30

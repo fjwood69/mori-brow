@@ -26,10 +26,15 @@ jobs:
       - name: Set the stage deadline
         id: clock
         shell: pwsh
-        # 4h25 of work leaves 90 minutes to pack and upload.
-        run: '"deadline=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 265*60)" >> $env:GITHUB_OUTPUT'
+        # 4h25 of work leaves 90 minutes to pack and upload. Stage 1 is short, to test the handover early.
+        run: |
+          $minutes = if ($env:STAGE -eq '1') { 90 } else { 265 }
+          "deadline=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + $minutes*60)" >> $env:GITHUB_OUTPUT
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
+      - name: Add swap
+        shell: pwsh
+        run: ./scripts/add-swap.ps1
       - name: Windows SDK
         shell: pwsh
         run: ./scripts/install-sdk.ps1
@@ -43,7 +48,7 @@ jobs:
         with:
           pattern: wip-${{ inputs.cpu }}-*
           merge-multiple: true
-          path: C:/mb-archive
+          path: D:/mb-archive
       - name: Restore previous stage
         if: inputs.number > 1
         shell: pwsh
@@ -72,7 +77,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.compile.outputs.finished == 'true' && format('installer-{0}-{1}', inputs.version, inputs.cpu) || format('wip-{0}-{1}', inputs.cpu, inputs.number) }}
-          path: C:/mb-archive
+          path: D:/mb-archive
           if-no-files-found: error
           overwrite: true
           compression-level: 0
