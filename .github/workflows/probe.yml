@@ -34,6 +34,7 @@ jobs:
           $before = (Get-Item D:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks
           # A locked file must fail the pack; a broken npm shortcut must not.
           $lock = [IO.File]::Open('D:/mb/src/out/locked.bin', 'Create', 'ReadWrite', 'None')
+          $lock.Write([byte[]](1..100), 0, 100); $lock.Flush()  # 7-Zip never opens empty files
           python scripts/build.py pack; $code = $LASTEXITCODE; $lock.Close()
           if (-not $code) { throw 'pack ignored an unreadable file' }
           Remove-Item D:/mb/src/out/locked.bin
