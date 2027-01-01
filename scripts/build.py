@@ -8,6 +8,7 @@ final    encrypt the finished installer
 """
 import argparse
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -122,7 +123,30 @@ def key() -> str:
 
 def sevenzip(*args, cwd: Path) -> None:
     # Not run(): the key must never reach the log.
-    subprocess.run([SEVENZIP, *map(str, args), f"-p{key()}", "-bso0", "-bsp0"], cwd=cwd, check=True)
+    p = subprocess.run([SEVENZIP, *map(str, args), f"-p{key()}", "-bso0", "-bsp0"], cwd=cwd,
+                       stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    if p.returncode == 0:
+        return
+    if p.returncode == 1 and (skipped := only_broken_shortcuts(p.stderr)):
+        print(f"7-Zip skipped {skipped} broken node_modules/.bin shortcuts", flush=True)
+        return
+    print(p.stderr[-8000:], flush=True)
+    sys.exit(f"7-Zip failed with exit code {p.returncode}")
+
+
+def only_broken_shortcuts(stderr: str) -> int:
+    """Count the skipped files if all are npm shortcuts, else return 0.
+
+    Some npm packages arrive with Linux-style links that Windows itself can't open. Any other
+    skipped file would leave a hole in the next stage's work tree, so it must fail.
+    """
+    _, found, summary = stderr.partition("Scan WARNINGS for files and folders:")
+    total = re.search(r"Scan WARNINGS: ([0-9]+)", summary)
+    if not found or not total or "WARNINGS for files" in summary:
+        return 0
+    paths = [x.split(" : ")[0].replace(chr(92), "/") for x in summary[:total.start()].splitlines() if " : " in x]
+    ok = all("/node_modules/.bin/" in x for x in paths)
+    return len(paths) if ok and len(paths) == int(total[1]) else 0
 
 
 def pack() -> None:

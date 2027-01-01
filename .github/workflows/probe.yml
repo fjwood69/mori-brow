@@ -32,11 +32,17 @@ jobs:
           New-Item -ItemType Directory D:/mb/src/out | Out-Null
           Set-Content D:/mb/src/out/a.txt hello
           $before = (Get-Item D:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks
+          # A locked file must fail the pack; a broken npm shortcut must not.
+          $lock = [IO.File]::Open('D:/mb/src/out/locked.bin', 'Create', 'ReadWrite', 'None')
+          python scripts/build.py pack; $code = $LASTEXITCODE; $lock.Close()
+          if (-not $code) { throw 'pack ignored an unreadable file' }
+          Remove-Item D:/mb/src/out/locked.bin
+          python -c "import os; d='D:/mb/src/x/node_modules/.bin'; os.makedirs(d); os.symlink('../acorn/bin/acorn', d+'/acorn')"
           python scripts/build.py pack; if ($LASTEXITCODE) { exit 1 }
           7z l -pwrong D:/mb-archive/work.7z.001 *> $null
           if (-not $LASTEXITCODE) { throw 'archive opens with the wrong key' }
           Remove-Item -Recurse D:/mb
           python scripts/build.py unpack; if ($LASTEXITCODE) { exit 1 }
           if ((Get-Item D:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks -ne $before) { throw 'timestamp changed: ninja would rebuild everything' }
-          'PASS: encrypted, restored, timestamps intact'
+          'PASS: encrypted, restored, timestamps intact, unreadable files refused'
           exit 0
