@@ -1,0 +1,101 @@
+name: arch
+# One architecture as a chain of stages; stages after the finishing one are skipped.
+on:
+  workflow_call:
+    inputs:
+      version: {type: string, required: true}
+      cpu: {type: string, required: true}
+      jobs: {type: number, required: true}
+permissions:
+  contents: read
+  actions: write
+jobs:
+  s1:
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 1}
+    secrets: inherit
+  s2:
+    needs: s1
+    if: needs.s1.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 2}
+    secrets: inherit
+  s3:
+    needs: s2
+    if: needs.s2.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 3}
+    secrets: inherit
+  s4:
+    needs: s3
+    if: needs.s3.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 4}
+    secrets: inherit
+  s5:
+    needs: s4
+    if: needs.s4.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 5}
+    secrets: inherit
+  s6:
+    needs: s5
+    if: needs.s5.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 6}
+    secrets: inherit
+  s7:
+    needs: s6
+    if: needs.s6.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 7}
+    secrets: inherit
+  s8:
+    needs: s7
+    if: needs.s7.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 8}
+    secrets: inherit
+  s9:
+    needs: s8
+    if: needs.s8.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 9}
+    secrets: inherit
+  s10:
+    needs: s9
+    if: needs.s9.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 10}
+    secrets: inherit
+  s11:
+    needs: s10
+    if: needs.s10.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 11}
+    secrets: inherit
+  s12:
+    needs: s11
+    if: needs.s11.outputs.finished == 'false'
+    uses: ./.github/workflows/stage.yml
+    with: {version: "${{ inputs.version }}", cpu: "${{ inputs.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}", number: 12}
+    secrets: inherit
+  smoke:
+    needs: [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ${{ inputs.cpu == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: installer-${{ inputs.version }}-${{ inputs.cpu }}
+          path: installer
+      - name: Install and render a page
+        shell: pwsh
+        env:
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+          VERSION: ${{ inputs.version }}
+          CPU: ${{ inputs.cpu }}
+        run: ./scripts/smoke.ps1 -Archive "installer/mori-brow-$env:VERSION-$env:CPU.7z" -Version $env:VERSION -Cpu $env:CPU

@@ -1,0 +1,35 @@
+name: build
+run-name: Chromium ${{ inputs.version || 'latest Stable' }} (${{ inputs.jobs }} jobs)
+on:
+  workflow_dispatch:
+    inputs:
+      version: {type: string, description: "Stable tag; empty means the latest fully rolled-out one", default: ""}
+      jobs: {type: number, description: Parallel compile jobs, default: 4}
+permissions:
+  contents: read
+  actions: write
+concurrency: {group: build, cancel-in-progress: false}
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - id: v
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          v="${WANTED:-$(python3 scripts/latest_stable.py)}"
+          [[ "$v" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "not a version: $v"; exit 1; }
+          echo "version=$v" | tee -a "$GITHUB_OUTPUT"
+  arch:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix: {cpu: [x64, arm64]}
+    uses: ./.github/workflows/arch.yml
+    with: {version: "${{ needs.version.outputs.version }}", cpu: "${{ matrix.cpu }}", jobs: "${{ fromJSON(inputs.jobs) }}"}
+    secrets: inherit

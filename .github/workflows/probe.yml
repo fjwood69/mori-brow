@@ -1,0 +1,39 @@
+name: probe
+# Minutes-long check that a runner can hold the build, before spending hours on one.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - name: Runner
+        shell: pwsh
+        run: |
+          $o = Get-CimInstance Win32_OperatingSystem
+          "CPUs $env:NUMBER_OF_PROCESSORS; RAM {0:n1} GB; commit limit {1:n1} GB" -f ($o.TotalVisibleMemorySize/1MB), ($o.TotalVirtualMemorySize/1MB)
+          Get-Volume | Where-Object DriveLetter | ForEach-Object { '{0}: {1:n0} GB free of {2:n0}' -f $_.DriveLetter, ($_.SizeRemaining/1GB), ($_.Size/1GB) }
+          Get-CimInstance Win32_PageFileUsage | Format-Table Name, AllocatedBaseSize
+          (Get-Command 7z, python, git).Source
+      - name: Windows SDK
+        shell: pwsh
+        run: ./scripts/install-sdk.ps1
+      - name: Archive round trip
+        shell: pwsh
+        env:
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+        run: |
+          New-Item -ItemType Directory C:/mb/src/out | Out-Null
+          Set-Content C:/mb/src/out/a.txt hello
+          $before = (Get-Item C:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks
+          python scripts/build.py pack; if ($LASTEXITCODE) { exit 1 }
+          7z l -pwrong C:/mb-archive/work.7z.001 *> $null
+          if (-not $LASTEXITCODE) { throw 'archive opens with the wrong key' }
+          Remove-Item -Recurse C:/mb
+          python scripts/build.py unpack; if ($LASTEXITCODE) { exit 1 }
+          if ((Get-Item C:/mb/src/out/a.txt).LastWriteTimeUtc.Ticks -ne $before) { throw 'timestamp changed: ninja would rebuild everything' }
+          'PASS: encrypted, restored, timestamps intact'
+          exit 0

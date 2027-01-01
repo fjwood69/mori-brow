@@ -1,0 +1,88 @@
+name: stage
+on:
+  workflow_call:
+    inputs:
+      version: {type: string, required: true}
+      cpu: {type: string, required: true}
+      jobs: {type: number, required: true}
+      number: {type: number, required: true}
+    outputs:
+      finished: {value: "${{ jobs.stage.outputs.finished }}"}
+permissions:
+  contents: read
+  actions: write
+jobs:
+  stage:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 358
+    outputs:
+      finished: ${{ steps.compile.outputs.finished }}
+    env:
+      VERSION: ${{ inputs.version }}
+      CPU: ${{ inputs.cpu }}
+      NINJA_JOBS: ${{ inputs.jobs }}
+      STAGE: ${{ inputs.number }}
+    steps:
+      - name: Set the stage deadline
+        id: clock
+        shell: pwsh
+        # 4h25 of work leaves 90 minutes to pack and upload.
+        run: '"deadline=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 265*60)" >> $env:GITHUB_OUTPUT'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - name: Windows SDK
+        shell: pwsh
+        run: ./scripts/install-sdk.ps1
+      - name: Fetch source
+        if: inputs.number == 1
+        shell: pwsh
+        run: python scripts/build.py fetch --version $env:VERSION --cpu $env:CPU
+      - name: Download previous stage
+        if: inputs.number > 1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: wip-${{ inputs.cpu }}-*
+          merge-multiple: true
+          path: C:/mb-archive
+      - name: Restore previous stage
+        if: inputs.number > 1
+        shell: pwsh
+        env:
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+        run: python scripts/build.py unpack
+      - name: Compile
+        id: compile
+        shell: pwsh
+        env:
+          DEADLINE: ${{ steps.clock.outputs.deadline }}
+        run: python scripts/build.py compile --cpu $env:CPU --jobs $env:NINJA_JOBS --deadline $env:DEADLINE
+      - name: Pack for the next stage
+        if: steps.compile.outputs.finished == 'false'
+        shell: pwsh
+        env:
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+        run: python scripts/build.py pack
+      - name: Encrypt the finished installer
+        if: steps.compile.outputs.finished == 'true'
+        shell: pwsh
+        env:
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+        run: python scripts/build.py final --version $env:VERSION --cpu $env:CPU
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.compile.outputs.finished == 'true' && format('installer-{0}-{1}', inputs.version, inputs.cpu) || format('wip-{0}-{1}', inputs.cpu, inputs.number) }}
+          path: C:/mb-archive
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: ${{ steps.compile.outputs.finished == 'true' && 14 || 3 }}
+      - name: Delete older work archives
+        # Only after this stage's own upload, so a failed stage can always be re-run.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq ".artifacts[] | select(.name | startswith(\"wip-$CPU-\")) | select(.name != \"wip-$CPU-$STAGE\") | .id" |
+          while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done
