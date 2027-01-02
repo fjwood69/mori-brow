@@ -2,7 +2,7 @@
 
 A personal Chromium build for Windows on x64 and arm64, built entirely on GitHub Actions. The planned addition is a fixed memory budget for background tabs, decided by a small Rust module.
 
-**Status:** phase 1, building stock Chromium.
+**Status:** phase 1. Stock Chromium builds and passes its smoke test on both architectures; feature checks are next.
 
 There are no downloads. Builds are for personal use and every uploaded build file is encrypted.
 

@@ -9,7 +9,7 @@ The source, patches and build logs are public. The finished builds are not: they
 The thresholds are proposals to confirm after the first measurements.
 
 - **Same browser on both architectures:** one source tree, one version number, two installers.
-- **Prompt security updates:** every fully rolled-out Stable release installed within 48 hours on x64 and 72 hours on arm64. The arm64 figure allows for about 52 hours of build time on free runners.
+- **Prompt security updates:** every fully rolled-out Stable release installed within 48 hours on both architectures.
 - **Predictable memory:** total tab memory stays under a set limit, with fewer tab reloads than Chromium's Memory Saver on Maximum.
 - **Cheap to maintain:** no more than 20 upstream files changed on the daily branch.
 
@@ -106,7 +106,7 @@ Everything is built on GitHub's standard runners for public repositories, which 
 
 - **Stages:** GitHub stops a job after 6 hours, so a build is a chain of stages. Each packs its work tree for the next.
 - **Encryption:** work archives and installers are encrypted before upload, because anyone signed in to GitHub can download a public repository's artifacts.
-- **Settings:** [gn/common.gn](../gn/common.gn). The two versions differ only in `target_cpu`. If builds are too slow, the first settings to test are `use_thin_lto = false` and `chrome_pgo_phase = 0`.
+- **Settings:** [gn/common.gn](../gn/common.gn). The two versions differ only in `target_cpu`. The first full build, 159.0.8154.113 with 4 compile jobs, took 16 h 50 min for x64 and 24 h 38 min for arm64. If builds become too slow, the first settings to test are `use_thin_lto = false` and `chrome_pgo_phase = 0`.
 
 ### Release pipeline
 
